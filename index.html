@@ -49,8 +49,13 @@
   .chips a:hover { border-color:var(--ink); }
 
   /* marcas */
-  .brands { padding:18px 0 8px; display:flex; align-items:center; gap:14px 34px; flex-wrap:wrap; }
-  .brands .lbl { font-size:12px; color:var(--mute); }
+  .brands { padding:18px 0 8px; }
+  .brands .lbl { display:block; font-size:12px; color:var(--mute); margin-bottom:12px; }
+  .marquee { overflow:hidden; -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); }
+  .mtrack { display:flex; align-items:center; gap:56px; width:max-content; padding-right:56px; animation:slide 32s linear infinite; }
+  .mtrack a { flex:none; }
+  .marquee:hover .mtrack { animation-play-state:paused; }
+  @keyframes slide { to { transform:translateX(-50%); } }
   .blogo { height:34px; width:auto; display:block; mix-blend-mode:multiply; }
   .blogo.dark { mix-blend-mode:normal; height:40px; border-radius:6px; }
   .head h2 { display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap; }
@@ -66,11 +71,13 @@
   .head h2 .serif { font-weight:400; font-size:1.1em; }
   .head p { margin:14px auto 0; max-width:62ch; font-size:13px; line-height:1.7; color:#444; }
 
-  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .grid { display:flex; gap:12px; overflow-x:auto; padding:8px 6px; margin:0 -6px; scrollbar-width:none; cursor:grab;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent); mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent); }
+  .grid::-webkit-scrollbar { display:none; }
+  .grid .item { flex:0 0 calc((100% - 36px) / 4.3); }
   @media (max-width:760px){
-    .grid { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:46%; overflow-x:auto; scroll-snap-type:x mandatory; margin:0 -20px; padding:4px 20px; scrollbar-width:none; }
-    .grid::-webkit-scrollbar { display:none; }
-    .item { scroll-snap-align:start; }
+    .grid { margin:0 -20px; padding:8px 20px; }
+    .grid .item { flex-basis:44%; }
 
     .intro { padding:24px 0 12px; }
     .chips { justify-content:flex-start; }
@@ -122,7 +129,7 @@
     <div class="chips" id="chips"></div>
   </div>
 
-  <div class="brands" id="brands"><span class="lbl mono">Marcas com quem trabalhei —</span></div>
+  <div class="brands"><span class="lbl mono">Marcas com quem trabalhei —</span><div class="marquee"><div class="mtrack" id="brands"></div></div></div>
 
   <main id="sections"></main>
 
@@ -212,6 +219,10 @@ sections.forEach(s => {
   root.appendChild(sec);
 });
 
+// faixa infinita: duplica os logos
+const bt=document.getElementById('brands'); bt.innerHTML += bt.innerHTML;
+bt.querySelectorAll('a').forEach((a,i)=>{ if(i>=bt.children.length/2) a.setAttribute('aria-hidden','true'); });
+
 // equilibra logos pela área (logo largo fica mais baixo, logo quadrado mais alto)
 function fit(img, area, max){ const go=()=>{ const r=img.naturalWidth/img.naturalHeight; img.style.height=Math.min(max, Math.sqrt(area/r))+'px'; }; img.complete&&img.naturalWidth?go():img.addEventListener('load',go); }
 document.querySelectorAll('.blogo').forEach(i=>fit(i, 3000, 50));
@@ -219,12 +230,41 @@ document.querySelectorAll('.logo').forEach(i=>fit(i, 8500, 84));
 
 const play = el => { const v = el.querySelector('video'); v.play().then(()=>el.classList.add('playing')).catch(()=>{}); };
 const stop = el => { el.querySelector('video').pause(); el.classList.remove('playing'); };
+let io2 = null;
 if (matchMedia('(hover:hover)').matches) {
   all.forEach(el => { el.onmouseenter = () => play(el); el.onmouseleave = () => stop(el); });
 } else {
-  const io = new IntersectionObserver(es => es.forEach(e => e.intersectionRatio > .7 ? play(e.target) : stop(e.target)), { threshold:[0,.7] });
-  all.forEach(el => io.observe(el));
+  io2 = new IntersectionObserver(es => es.forEach(e => e.intersectionRatio > .7 ? play(e.target) : stop(e.target)), { threshold:[0,.7] });
+  all.forEach(el => io2.observe(el));
 }
+
+// fileiras deslizando devagar (pausa quando a pessoa interage)
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rows = [...document.querySelectorAll('.grid')].map(g => {
+  const n = g.children.length;
+  [...g.children].forEach(c => { const k = c.cloneNode(true); k.setAttribute('aria-hidden','true'); k.tabIndex=-1;
+    const orig = c; k.onclick = () => orig.click(); if (matchMedia('(hover:hover)').matches){ k.onmouseenter=()=>play(k); k.onmouseleave=()=>stop(k);} else io2 && io2.observe(k); g.appendChild(k); all.push(k); });
+  const r = { g, x:0, hold:0 };
+  const pause = () => { r.hold = performance.now() + 2500; };
+  ['pointerdown','wheel','touchstart'].forEach(e => g.addEventListener(e, pause, {passive:true}));
+  g.addEventListener('mouseenter', () => r.hold = Infinity);
+  g.addEventListener('mouseleave', () => r.hold = performance.now() + 600);
+  g.addEventListener('scroll', () => { if (Math.abs(g.scrollLeft - r.x) > 2) { r.x = g.scrollLeft; } }, {passive:true});
+  return r;
+});
+let last = performance.now();
+function tick(now){
+  const dt = Math.min(64, now - last); last = now;
+  if (!reduce && !lb.open) rows.forEach(r => {
+    const half = r.g.scrollWidth / 2;
+    if (now > r.hold) { r.x += dt * 0.022; }
+    if (r.x >= half) r.x -= half;
+    if (r.x < 0) r.x += half;
+    if (now > r.hold) r.g.scrollLeft = r.x;
+  });
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
 
 const lb = document.getElementById('lb'), lbv = document.getElementById('lbv'), lbi = document.getElementById('lbi');
 function openLb(w, c){
