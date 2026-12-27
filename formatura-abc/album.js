@@ -196,8 +196,9 @@ async function entra(bruta) { chave = await crypto.subtle.importKey('raw', bruta
 $('#porta').onsubmit = async e => {
   e.preventDefault(); const b = $('#porta button'), av = $('#aviso'), fo = $('#porta'); av.textContent = ''; fo.classList.remove('erro'); b.disabled = true; b.firstChild.textContent = 'Abrindo';
   try {
-    const c = await (await fetch('d/cofre.json')).json(), m = await crypto.subtle.importKey('raw', te.encode(limpa($('#senha').value)), 'PBKDF2', false, ['deriveBits']);
-    const bruta = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: de64(c.sal), iterations: c.voltas }, m, 256); await entra(bruta); try { sessionStorage.setItem('abc26', em64(bruta)); } catch {}
+    const c = await (await fetch('d/fechadura.json')).json(), m = await crypto.subtle.importKey('raw', te.encode(limpa($('#senha').value)), 'PBKDF2', false, ['deriveBits']);
+    const abridor = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: de64(c.sal), iterations: c.voltas }, m, 256), ch = de64(c.chave);
+    const bruta = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ch.slice(0, 12) }, await crypto.subtle.importKey('raw', abridor, 'AES-GCM', false, ['decrypt']), ch.slice(12)); await entra(bruta); try { sessionStorage.setItem('abc26', em64(bruta)); } catch {}
     const r = b.getBoundingClientRect(); $('#senha').blur(); await onda(r.left + r.width / 2, r.top + r.height / 2, monta);
   } catch (x) { console.error(x); const err = x.name === 'OperationError'; av.textContent = err ? 'Senha incorreta. Confira e tente de novo.' : 'O álbum não abriu. Confira a internet e tente de novo.'; if (err) fo.classList.add('erro'); b.disabled = false; b.firstChild.textContent = 'Entrar'; }
 };
