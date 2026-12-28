@@ -240,7 +240,7 @@ dialog button.btn{width:100%}
 <dialog id="who"><form method="dialog">
   <h2>Quem está marcando?</h2><p>Cada pessoa usa uma caneta. É assim que vocês sabem quem quis o quê.</p>
   <fieldset class="pens"><legend class="vh">Caneta</legend>
-    <label class="a"><input type="radio" name="pen" value="a" checked><svg viewBox="0 0 90 34"></svg><span></span></label>
+    <label class="a"><input type="radio" name="pen" value="a" required><svg viewBox="0 0 90 34"></svg><span></span></label>
     <label class="b"><input type="radio" name="pen" value="b"><svg viewBox="0 0 90 34"></svg><span></span></label>
   </fieldset>
   <label class="field">Seu nome<input id="myname" maxlength="14" required autocomplete="given-name"></label>
@@ -669,8 +669,10 @@ function toast(msg,p,r,act){
 function ask(){
   const d=$("#who"),taken=["a","b"].filter(p=>at("nomes/"+p));
   d.querySelectorAll(".pens label").forEach((l,i)=>{const p="ab"[i];penSvg(l.querySelector("svg"),`var(--${p})`);l.querySelector("span").textContent=at("nomes/"+p)?"Caneta de "+name(p):p==="a"?"Azul":"Rosa"});
-  d.querySelector(`[value=${me||(taken.length===1&&taken[0]==="a"?"b":"a")}]`).checked=true;
-  $("#myname").value=me?at("nomes/"+me)||"":"";if(!d.open)d.showModal();
+  /* com as duas canetas já nomeadas, ninguém vem pré-escolhido: evita entrar como a outra pessoa */
+  const pre=me||(taken.length===2?"":taken[0]==="a"?"b":"a");
+  d.querySelectorAll("[name=pen]").forEach(r=>r.checked=r.value===pre);
+  $("#myname").value=pre?at("nomes/"+pre)||"":"";if(!d.open)d.showModal();
 }
 $("#who").addEventListener("change",e=>{if(e.target.name==="pen"){const n=at("nomes/"+e.target.value);if(n)$("#myname").value=n}});
 $("#who form").onsubmit=()=>{
